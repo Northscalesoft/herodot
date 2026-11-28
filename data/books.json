@@ -3,6 +3,7 @@
     "slug": "deniz-ve-yakamoz",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/deniz-ve-yakamoz.jpg",
     "titles": {
       "en": "Deniz and the Yakamoz",
       "es": "Deniz y el yakamoz",
@@ -85,6 +86,7 @@
     "slug": "elif-ve-gece-treni",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/elif-ve-gece-treni.jpg",
     "titles": {
       "en": "Elif and the Night Train",
       "es": "Elif y el tren nocturno",
@@ -167,6 +169,7 @@
     "slug": "keloglan-ve-dev",
     "category": "masal",
     "original_language": "tr",
+    "cover": "covers/keloglan-ve-dev.jpg",
     "titles": {
       "tr": "Keloğlan ve Dev",
       "en": "Keloğlan and the Giant",
@@ -249,6 +252,7 @@
     "slug": "kucuk-ormanci",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/kucuk-ormanci.jpg",
     "titles": {
       "en": "The Little Forester",
       "es": "La pequeña guardabosques",
@@ -331,6 +335,7 @@
     "slug": "masalin-son-sayfasi",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/masalin-son-sayfasi.jpg",
     "titles": {
       "tr": "Masalın Son Sayfası",
       "en": "The Last Page of the Story",
@@ -413,6 +418,7 @@
     "slug": "rojek-evde",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/rojek-evde.jpg",
     "titles": {
       "en": "Rojek and the Lost Ball",
       "es": "Rojek y la pelota perdida",
@@ -495,6 +501,7 @@
     "slug": "son-tren-izmir",
     "category": "romance",
     "original_language": "tr",
+    "cover": "covers/son-tren-izmir.jpg",
     "titles": {
       "en": "The Last Train to İzmir",
       "es": "El Último Tren a İzmir",
@@ -590,6 +597,7 @@
     "slug": "tarcin-ve-sihirli-tarif",
     "category": "cocuk",
     "original_language": "tr",
+    "cover": "covers/tarcin-ve-sihirli-tarif.jpg",
     "titles": {
       "tr": "Tarçın ve Sihirli Tarif",
       "en": "Cinnamon and the Magic Recipe",
@@ -672,6 +680,7 @@
     "slug": "yedi-numarali-daire",
     "category": "gerilim",
     "original_language": "tr",
+    "cover": "covers/yedi-numarali-daire.jpg",
     "titles": {
       "en": "Apartment Number Seven",
       "es": "El Apartamento Número Siete",
@@ -767,6 +776,7 @@
     "slug": "zumruduankanin-tuyu",
     "category": "masal",
     "original_language": "tr",
+    "cover": "covers/zumruduankanin-tuyu.jpg",
     "titles": {
       "en": "The Phoenix Feather",
       "es": "La Pluma del Fénix",

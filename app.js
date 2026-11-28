@@ -116,10 +116,20 @@ const player = {
     return n + this.charInSent;
   },
   get totalChars() { return this.text.length; },
-  get progressPct() {
-    if (!this.book) return 0;
-    const done = this.chapterIdx + (this.totalChars ? this.charIndex / this.totalChars : 0);
-    return Math.min(100, Math.round((done / this.book.chapters.length) * 100));
+  // Bölüm içi konum (0-100) — ilerleme çubuğu bunu gösterir.
+  get chapterProgressPct() {
+    if (!this.book || !this.totalChars) return 0;
+    return Math.min(100, Math.round((this.charIndex / this.totalChars) * 100));
+  },
+  // Bölüm başına dön (Web Speech'te gerçek ileri sarma yok — gösterge dürüst tutulur).
+  restartChapter() {
+    if (!this.book) return;
+    const wasPlaying = this.playing;
+    this.stop();
+    this.sentIdx = 0; this.charInSent = 0;
+    saveProgress(this.book.slug, { chapter: this.chapterIdx, charIndex: 0, finished: false });
+    if (wasPlaying) { this.intentionalStop = false; this.playing = true; this.speakCurrent(); }
+    renderPlayer();
   },
 
   load(book, lang, chapterIdx, charIndex) {
@@ -300,12 +310,33 @@ function pickLang(lang) {
   }
 }
 
+/* Chapter satırı: play butonu YOK — satıra dokununca o chapter çalar.
+   Çalan chapter yeşil başlık + animasyonlu ses çubukları; biten chapter soluk. */
+function chapterRowHtml(b, ch, i, plang, state) {
+  const ct = ch.title[plang] || ch.title[b.original_language];
+  const cls = ['chapter'];
+  if (state === 'current') cls.push('is-current');
+  if (state === 'done') cls.push('is-done');
+  const eq = state === 'current-playing'
+    ? '<span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' : '';
+  return `<button type="button" class="${cls.join(' ')}" data-chapter="${i}" aria-current="${state === 'current' || state === 'current-playing'}">
+    <span class="chapter-num">${i + 1}</span>
+    <span class="chapter-body">
+      <span class="chapter-title">${esc(ct)}</span>
+      <span class="chapter-dur">${STR.minApprox(chapterMinutes(ch, plang))}</span>
+    </span>
+    ${eq}
+  </button>`;
+}
+
 function bookCard(b) {
   const t = titleFor(b, listenLang);
   const p = progress[b.slug];
   const pct = p && !p.finished ? Math.round(((p.chapter || 0) / b.chapters.length) * 100) : 0;
   return `<a class="card" href="#/kitap/${esc(b.slug)}">
     <span class="card-cover">
+      <img src="${esc(b.cover || '')}" alt="" loading="lazy">
+      <span class="card-cover-shade" aria-hidden="true"></span>
       <span class="card-cat">${esc(CATEGORY_LABEL[b.category] || b.category)}</span>
       <span class="card-title">${esc(t.title)}${t.fallback ? ' · ' + esc(LANGS[b.original_language].label) : ''}</span>
     </span>
@@ -357,21 +388,17 @@ function renderDetail(slug) {
   const p = progress[slug];
 
   const chaptersHtml = b.chapters.map((ch, i) => {
-    const ct = ch.title[plang] || ch.title[b.original_language];
-    const current = isCurrent && player.chapterIdx === i;
-    return `<button type="button" class="chapter" data-chapter="${i}" aria-current="${current}">
-      <span class="chapter-num">${i + 1}</span>
-      <span class="chapter-body">
-        <span class="chapter-title">${esc(ct)}</span>
-        <span class="chapter-dur">${STR.minApprox(chapterMinutes(ch, plang))}${p && p.chapter === i && !p.finished ? ' · kaldığın yer' : ''}</span>
-      </span>
-      <span class="chapter-play" aria-hidden="true">${current && player.playing ? '⏸' : '▶'}</span>
-    </button>`;
+    let state = '';
+    if (isCurrent && player.chapterIdx === i) state = player.playing ? 'current-playing' : 'current';
+    else if (p && (p.finished || i < (p.chapter || 0))) state = 'done';
+    return chapterRowHtml(b, ch, i, plang, state);
   }).join('');
 
   return `<a class="back" href="#/">${esc(STR.back)}</a>
   <div class="detail">
     <div class="detail-cover">
+      <img src="${esc(b.cover || '')}" alt="">
+      <span class="card-cover-shade" aria-hidden="true"></span>
       <span class="card-cat">${esc(CATEGORY_LABEL[b.category] || b.category)}</span>
       <span class="card-title">${esc(t.title)}${t.fallback ? ' · ' + esc(LANGS[b.original_language].label) : ''}</span>
     </div>
@@ -407,18 +434,17 @@ function renderPlayer() {
   const chTitle = ch ? (ch.title[player.lang] || ch.title[b.original_language]) : '';
 
   mini.classList.remove('hidden');
-  $('#mini-cover').className = 'mini-cover';
-  $('#mini-cover').textContent = t.title.charAt(0);
+  $('#mini-cover').src = b.cover || '';
   $('#mini-title').textContent = t.title;
   $('#mini-chapter').textContent = ch ? `${player.chapterIdx + 1}. ${chTitle}` : '';
   $('#mini-play').textContent = player.playing ? '⏸' : '▶';
 
-  $('#sheet-cover').className = 'sheet-cover';
-  $('#sheet-cover').innerHTML = `<span class="sheet-cover-title">${esc(t.title)}</span>`;
+  $('#sheet-cover-img').src = b.cover || '';
+  $('#sheet-cover-title').textContent = t.title;
   $('#sheet-meta').textContent = `${CATEGORY_LABEL[b.category] || b.category} · ${STR.chapters(b.chapters.length)} · ${STR.minApprox(bookMinutes(b, player.lang))}`;
   $('#sheet-chapter-title').textContent = ch ? `${player.chapterIdx + 1}. ${chTitle}` : '';
   $('#sheet-text').textContent = player.text;
-  $('#sheet-progress-fill').style.width = player.progressPct + '%';
+  $('#sheet-progress-fill').style.width = player.chapterProgressPct + '%';
   $('#ctl-play').textContent = player.playing ? '⏸' : '▶';
 
   const langBox = $('#sheet-lang');
@@ -437,16 +463,17 @@ function renderPlayer() {
 
   const chList = $('#sheet-chapters');
   chList.innerHTML = `<h3>${esc(STR.chaptersTitle)}</h3>` + b.chapters.map((c, i) => {
-    const ct = c.title[player.lang] || c.title[b.original_language];
-    return `<button type="button" class="chapter" data-chapter="${i}" aria-current="${player.chapterIdx === i}">
-      <span class="chapter-num">${i + 1}</span>
-      <span class="chapter-body"><span class="chapter-title">${esc(ct)}</span>
-      <span class="chapter-dur">${STR.minApprox(chapterMinutes(c, player.lang))}</span></span>
-      <span class="chapter-play" aria-hidden="true">${player.chapterIdx === i && player.playing ? '⏸' : '▶'}</span>
-    </button>`;
+    let state = '';
+    if (player.chapterIdx === i) state = player.playing ? 'current-playing' : 'current';
+    else if (i < player.chapterIdx) state = 'done';
+    return chapterRowHtml(b, c, i, player.lang, state);
   }).join('');
   chList.querySelectorAll('[data-chapter]').forEach((btn) =>
-    btn.addEventListener('click', () => player.goChapter(parseInt(btn.dataset.chapter, 10))));
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.dataset.chapter, 10);
+      if (idx === player.chapterIdx) player.toggle();
+      else { player.goChapter(idx); if (!player.playing) player.play(); }
+    }));
 }
 
 /* ---------- Olaylar ---------- */
@@ -482,11 +509,14 @@ function closeSheet() { $('#player-sheet').classList.add('hidden'); document.bod
 
 function bindChrome() {
   $('#mini-play').addEventListener('click', (e) => { e.stopPropagation(); player.toggle(); });
+  $('#mini-next').addEventListener('click', (e) => { e.stopPropagation(); player.nextChapter(); });
   $('#mini-info').addEventListener('click', openSheet);
   $('#sheet-close').addEventListener('click', closeSheet);
   $('#ctl-play').addEventListener('click', () => player.toggle());
   $('#ctl-prev').addEventListener('click', () => player.prevChapter());
   $('#ctl-next').addEventListener('click', () => player.nextChapter());
+  // İlerleme çubuğu: dokununca bölüm başına dön (seek yok — dürüst gösterge).
+  $('#sheet-progress').addEventListener('click', () => player.restartChapter());
   window.addEventListener('hashchange', () => { renderView(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeLangSheet(); closeSheet(); } });
   $('#lang-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeLangSheet(); });

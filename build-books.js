@@ -15,6 +15,7 @@ const books = files.map(f => {
     slug: d.slug,
     category: d.category,
     original_language: d.original_language,
+    cover: 'covers/' + d.slug + '.jpg',
     titles: d.titles,
     descriptions: d.descriptions,
     chapters: d.chapters.map(c => ({ number: c.number, title: c.title, text: c.text })),

@@ -30,13 +30,14 @@
 <!-- Mini oynatıcı: bir kitap yüklüyken altta sabit durur -->
 <div id="mini-player" class="mini-player hidden" role="region" aria-label="Oynatıcı">
   <button class="mini-info" id="mini-info" type="button">
-    <span class="mini-cover" id="mini-cover" aria-hidden="true"></span>
+    <img class="mini-cover" id="mini-cover" src="" alt="" aria-hidden="true">
     <span class="mini-text">
       <span class="mini-title" id="mini-title"></span>
       <span class="mini-chapter" id="mini-chapter"></span>
     </span>
   </button>
   <button class="mini-play" id="mini-play" type="button" aria-label="Oynat / Duraklat">▶</button>
+  <button class="mini-next" id="mini-next" type="button" aria-label="Sonraki bölüm">⏭</button>
 </div>
 
 <!-- Tam oynatıcı: mini oynatıcıya dokununca açılır -->
@@ -47,7 +48,11 @@
     <span class="sheet-spacer"></span>
   </div>
   <div class="sheet-body">
-    <div class="sheet-cover" id="sheet-cover"></div>
+    <div class="sheet-cover" id="sheet-cover">
+      <img id="sheet-cover-img" src="" alt="">
+      <span class="sheet-cover-shade" aria-hidden="true"></span>
+      <span class="sheet-cover-title" id="sheet-cover-title"></span>
+    </div>
     <p class="sheet-meta" id="sheet-meta"></p>
     <div class="sheet-lang" id="sheet-lang" role="group" aria-label="Dinleme dili"></div>
     <p class="sheet-voice-note hidden" id="sheet-voice-note"></p>
@@ -57,7 +62,7 @@
       <button class="ctl" id="ctl-next" type="button" aria-label="Sonraki bölüm">⏭</button>
     </div>
     <div class="sheet-speed" id="sheet-speed" role="group" aria-label="Oynatma hızı"></div>
-    <div class="sheet-progress"><div class="sheet-progress-fill" id="sheet-progress-fill"></div></div>
+    <div class="sheet-progress" id="sheet-progress" role="button" tabindex="0" aria-label="Bölüm başına dön"><div class="sheet-progress-fill" id="sheet-progress-fill"></div></div>
     <p class="sheet-chapter-title" id="sheet-chapter-title"></p>
     <p class="sheet-text" id="sheet-text"></p>
     <div class="sheet-chapters" id="sheet-chapters"></div>

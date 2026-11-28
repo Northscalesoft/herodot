@@ -1,6 +1,6 @@
 // Herodot PWA — service worker. Uygulama kabuğu + içerik cache'lenir,
 // çevrimdışı açılır. Sürüm değişince CACHE adını büyüt.
-const CACHE = 'herodot-v1';
+const CACHE = 'herodot-v2';
 const PRECACHE = [
   './',
   './index.html',
@@ -10,6 +10,16 @@ const PRECACHE = [
   './data/books.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './covers/deniz-ve-yakamoz.jpg',
+  './covers/elif-ve-gece-treni.jpg',
+  './covers/keloglan-ve-dev.jpg',
+  './covers/kucuk-ormanci.jpg',
+  './covers/masalin-son-sayfasi.jpg',
+  './covers/rojek-evde.jpg',
+  './covers/son-tren-izmir.jpg',
+  './covers/tarcin-ve-sihirli-tarif.jpg',
+  './covers/yedi-numarali-daire.jpg',
+  './covers/zumruduankanin-tuyu.jpg',
 ];
 
 self.addEventListener('install', (e) => {
