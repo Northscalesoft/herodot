@@ -88,12 +88,36 @@ function loadVoices() {
 }
 if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
 
-function voiceFor(lang) {
-  const want = LANGS[lang].tts.toLowerCase();
-  const list = voices.filter((v) => (v.lang || '').toLowerCase().startsWith(lang));
-  if (!list.length) return null;
-  return list.find((v) => (v.lang || '').toLowerCase() === want) || list[0];
+/* Ses seçimi: o dildeki EN İYİ ses.
+   Öncelik: kayıtlı tercih (localStorage) > adı Siri/Enhanced/Premium/Natural içeren
+   > tam dil eşleşmesi > ilk ses. iOS'ta Türkçe Siri sesi (Yelda vb.) varsa o seçilir. */
+function voiceScore(v) {
+  const n = (v.name || '').toLowerCase();
+  let s = 0;
+  if (n.includes('siri')) s += 100;
+  if (n.includes('enhanced') || n.includes('premium')) s += 80;
+  if (n.includes('natural')) s += 60;
+  if (n.includes('neural')) s += 40;
+  return s;
 }
+function voicesFor(lang) {
+  const list = voices.filter((v) => (v.lang || '').toLowerCase().startsWith(lang));
+  const want = LANGS[lang].tts.toLowerCase();
+  const exact = list.filter((v) => (v.lang || '').toLowerCase() === want);
+  const pool = exact.length ? exact : list;
+  return pool.slice().sort((a, b) => voiceScore(b) - voiceScore(a) || String(a.name || '').localeCompare(String(b.name || '')));
+}
+function voiceFor(lang) {
+  const saved = store.get('voice.' + lang, null);
+  const list = voicesFor(lang);
+  if (saved) { const hit = list.find((v) => v.voiceURI === saved); if (hit) return hit; }
+  return list[0] || null;
+}
+function shortVoiceName(v) {
+  const n = (v.name || '').split('(')[0].trim();
+  return n.length > 14 ? n.slice(0, 14) + '…' : n;
+}
+function bookHasAudio(b, lang) { return b.chapters.some((c) => c.audio && c.audio[lang]); }
 function splitSentences(text) {
   // Uzun metni cümlelere böl — iOS Safari uzun utterance'larda takılır, cümle cümle zincirlemek daha sağlam.
   return text.split(/(?<=[.!?…])\s+/).map((s) => s.trim()).filter(Boolean);
@@ -104,6 +128,60 @@ const player = {
   sentences: [], sentIdx: 0, charInSent: 0,
   playing: false, rate: store.get('rate', 1),
   currentUtterance: null, intentionalStop: false, gen: 0,
+  audioEl: null, _audioBound: false, _lastAudioSave: 0,
+
+  /* MP3 varsa cihaz sesi yerine MP3 çalınır (HTML audio); yoksa Web Speech. */
+  audioUrl() {
+    const ch = this.chapter;
+    return ch && ch.audio ? (ch.audio[this.lang] || null) : null;
+  },
+  isAudio() { return !!this.audioUrl(); },
+  _initAudio() {
+    if (this.audioEl) return;
+    const a = new Audio();
+    a.preload = 'auto';
+    this.audioEl = a;
+    const self = this;
+    a.addEventListener('loadedmetadata', () => renderPlayer());
+    a.addEventListener('timeupdate', () => {
+      if (!self.book || !self.isAudio()) return;
+      const fill = document.getElementById('sheet-progress-fill');
+      if (fill && a.duration) fill.style.width = Math.min(100, (a.currentTime / a.duration) * 100) + '%';
+      const now = Date.now();
+      if (now - self._lastAudioSave > 5000) {
+        self._lastAudioSave = now;
+        saveProgress(self.book.slug, { chapter: self.chapterIdx, audioSec: a.currentTime });
+      }
+    });
+    a.addEventListener('ended', () => { if (self.playing) self.nextChapter(); });
+    a.addEventListener('error', () => { if (self.isAudio()) { self.playing = false; renderPlayer(); } });
+  },
+  setupAudio(resumeSec) {
+    const url = this.audioUrl();
+    if (!url) { if (this.audioEl) { this.audioEl.removeAttribute('src'); this.audioEl.load(); } return; }
+    this._initAudio();
+    if (this.audioEl.dataset.src !== url) { this.audioEl.src = url; this.audioEl.dataset.src = url; }
+    this.audioEl.playbackRate = this.rate;
+    const sec = typeof resumeSec === 'number' ? resumeSec : 0;
+    const apply = () => {
+      try {
+        const d = this.audioEl.duration;
+        this.audioEl.currentTime = d ? Math.min(sec, Math.max(0, d - 0.5)) : sec;
+      } catch (e) {}
+    };
+    if (this.audioEl.readyState >= 1) apply();
+    else this.audioEl.addEventListener('loadedmetadata', apply, { once: true });
+  },
+  seekByFraction(frac) {
+    if (!this.book) return;
+    if (this.isAudio() && this.audioEl && this.audioEl.duration) {
+      this.audioEl.currentTime = Math.max(0, Math.min(0.999, frac)) * this.audioEl.duration;
+      saveProgress(this.book.slug, { chapter: this.chapterIdx, audioSec: this.audioEl.currentTime });
+      renderPlayer();
+    } else {
+      this.restartChapter();
+    }
+  },
 
   get chapter() { return this.book ? this.book.chapters[this.chapterIdx] : null; },
   get text() {
@@ -117,14 +195,27 @@ const player = {
   },
   get totalChars() { return this.text.length; },
   // Bölüm içi konum (0-100) — ilerleme çubuğu bunu gösterir.
+  // MP3'te gerçek konum; cihaz sesinde karakter konumu.
   get chapterProgressPct() {
-    if (!this.book || !this.totalChars) return 0;
+    if (!this.book) return 0;
+    if (this.isAudio() && this.audioEl && this.audioEl.duration) {
+      return Math.min(100, Math.round((this.audioEl.currentTime / this.audioEl.duration) * 100));
+    }
+    if (!this.totalChars) return 0;
     return Math.min(100, Math.round((this.charIndex / this.totalChars) * 100));
   },
   // Bölüm başına dön (Web Speech'te gerçek ileri sarma yok — gösterge dürüst tutulur).
+  // MP3'te bölüm başına döner.
   restartChapter() {
     if (!this.book) return;
     const wasPlaying = this.playing;
+    if (this.isAudio()) {
+      if (this.audioEl) this.audioEl.currentTime = 0;
+      saveProgress(this.book.slug, { chapter: this.chapterIdx, audioSec: 0 });
+      if (wasPlaying) this.play();
+      renderPlayer();
+      return;
+    }
     this.stop();
     this.sentIdx = 0; this.charInSent = 0;
     saveProgress(this.book.slug, { chapter: this.chapterIdx, charIndex: 0, finished: false });
@@ -135,9 +226,12 @@ const player = {
   load(book, lang, chapterIdx, charIndex) {
     this.stop();
     this.book = book; this.lang = lang; this.chapterIdx = chapterIdx;
+    const p = progress[book.slug];
+    const resumeSec = p && p.chapter === chapterIdx && typeof p.audioSec === 'number' ? p.audioSec : 0;
     this.sentences = splitSentences(this.text);
     this.seek(charIndex || 0);
-    saveProgress(book.slug, { lang, chapter: chapterIdx, charIndex: charIndex || 0, finished: false });
+    saveProgress(book.slug, { lang, chapter: chapterIdx, charIndex: charIndex || 0, audioSec: resumeSec, finished: false });
+    this.setupAudio(resumeSec);
   },
   seek(charIndex) {
     let acc = 0;
@@ -150,7 +244,7 @@ const player = {
     }
   },
   speakCurrent() {
-    if (!synth || !this.book) return;
+    if (!synth || !this.book || this.isAudio()) return;
     if (this.sentIdx >= this.sentences.length) { this.nextChapter(); return; }
     const voice = voiceFor(this.lang);
     if (!voice) { this.playing = false; renderPlayer(); return; }
@@ -175,6 +269,16 @@ const player = {
   },
   play() {
     if (!this.book) return;
+    if (this.isAudio()) {
+      this._initAudio();
+      this.audioEl.playbackRate = this.rate;
+      this.intentionalStop = false;
+      this.playing = true;
+      const pr = this.audioEl.play();
+      if (pr && pr.catch) pr.catch(() => { this.playing = false; renderPlayer(); });
+      renderPlayer();
+      return;
+    }
     if (!voiceFor(this.lang)) { this.playing = false; renderPlayer(); return; }
     if (synth.paused) { synth.resume(); this.playing = true; renderPlayer(); return; }
     if (synth.speaking) { this.playing = true; renderPlayer(); return; }
@@ -184,8 +288,15 @@ const player = {
     renderPlayer();
   },
   pause() {
-    if (!synth) return;
     this.intentionalStop = false;
+    if (this.isAudio() && this.audioEl) {
+      this.audioEl.pause();
+      this.playing = false;
+      if (this.book) saveProgress(this.book.slug, { chapter: this.chapterIdx, audioSec: this.audioEl.currentTime });
+      renderPlayer();
+      return;
+    }
+    if (!synth) return;
     if (synth.speaking && !synth.paused) synth.pause();
     this.playing = false;
     if (this.book) saveProgress(this.book.slug, { chapter: this.chapterIdx, charIndex: this.charIndex });
@@ -196,6 +307,7 @@ const player = {
     this.gen++;
     this.intentionalStop = true;
     if (synth) synth.cancel();
+    if (this.audioEl) this.audioEl.pause();
     this.playing = false;
     this.currentUtterance = null;
   },
@@ -209,6 +321,7 @@ const player = {
   },
   setRate(r) {
     this.rate = r; store.set('rate', r);
+    if (this.isAudio() && this.audioEl) { this.audioEl.playbackRate = r; renderPlayer(); return; }
     if (this.playing) this.restartFromCurrent();
     else renderPlayer();
   },
@@ -220,8 +333,9 @@ const player = {
     store.set('playerLang.' + this.book.slug, lang);
     this.sentences = splitSentences(this.text);
     this.sentIdx = 0; this.charInSent = 0; // SSOT: dil değişince aynı chapter'dan devam
-    saveProgress(this.book.slug, { lang, chapter: this.chapterIdx, charIndex: 0 });
-    if (wasPlaying) { this.intentionalStop = false; this.playing = true; this.speakCurrent(); }
+    saveProgress(this.book.slug, { lang, chapter: this.chapterIdx, charIndex: 0, audioSec: 0 });
+    this.setupAudio(0);
+    if (wasPlaying) { this.intentionalStop = false; if (this.isAudio()) this.play(); else { this.playing = true; this.speakCurrent(); } }
     renderPlayer(); renderView();
   },
   goChapter(idx) {
@@ -231,8 +345,9 @@ const player = {
     this.chapterIdx = idx;
     this.sentences = splitSentences(this.text);
     this.sentIdx = 0; this.charInSent = 0;
-    saveProgress(this.book.slug, { chapter: idx, charIndex: 0, finished: false });
-    if (wasPlaying) { this.intentionalStop = false; this.playing = true; this.speakCurrent(); }
+    saveProgress(this.book.slug, { chapter: idx, charIndex: 0, audioSec: 0, finished: false });
+    this.setupAudio(0);
+    if (wasPlaying) { this.intentionalStop = false; if (this.isAudio()) this.play(); else { this.playing = true; this.speakCurrent(); } }
     renderPlayer(); renderView();
   },
   nextChapter() {
@@ -308,6 +423,47 @@ function pickLang(lang) {
   } else if (ctx.mode === 'player') {
     player.setLang(lang);
   }
+}
+
+/* Ses seçici: o dilde telefonda bulunan sesler (dil seçiciyle aynı bottom sheet deseni).
+   Seçim localStorage'da saklanır (voice.<dil> = voiceURI); cihaz sesiyle çalarken
+   yeni sesle kaldığı yerden devam eder. MP3 çalarken tercih sadece saklanır. */
+function openVoiceSheet(triggerEl) {
+  if (!player.book) return;
+  const overlay = $('#voice-overlay');
+  const sheet = $('#voice-sheet');
+  const rowsEl = $('#voice-sheet-rows');
+  const lang = player.lang;
+  const list = voicesFor(lang);
+  const current = voiceFor(lang);
+  $('#voice-sheet-title').textContent = 'Ses · ' + LANGS[lang].label;
+  if (!list.length) {
+    rowsEl.innerHTML = `<p class="empty" style="padding:8px 10px">${esc(STR.noVoice)}</p>`;
+  } else {
+    rowsEl.innerHTML = list.map((v) => `<button type="button" class="lang-row voice-row" data-voice-row="${esc(v.voiceURI)}">
+      <span class="lang-name">${esc(v.name)}</span>
+      <span class="lang-count">${esc(v.lang || '')}</span>
+      <span class="lang-check" aria-hidden="true">${current && v.voiceURI === current.voiceURI ? '✓' : ''}</span>
+    </button>`).join('');
+    rowsEl.querySelectorAll('[data-voice-row]').forEach((btn) =>
+      btn.addEventListener('click', () => pickVoice(btn.dataset.voiceRow)));
+  }
+  overlay.classList.remove('hidden');
+  if (window.innerWidth > 700 && triggerEl) {
+    const r = triggerEl.getBoundingClientRect();
+    sheet.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 296)) + 'px';
+    sheet.style.top = (r.bottom + 8) + 'px';
+  } else {
+    sheet.style.left = ''; sheet.style.top = '';
+  }
+}
+function closeVoiceSheet() { $('#voice-overlay').classList.add('hidden'); }
+function pickVoice(voiceURI) {
+  closeVoiceSheet();
+  if (!player.book) return;
+  store.set('voice.' + player.lang, voiceURI);
+  if (!player.isAudio() && player.playing) player.restartFromCurrent();
+  else renderPlayer();
 }
 
 /* Chapter satırı: play butonu YOK — satıra dokununca o chapter çalar.
@@ -408,7 +564,7 @@ function renderDetail(slug) {
       <p class="meta">${STR.chapters(b.chapters.length)} · ${STR.minApprox(bookMinutes(b, plang))} · ${langsOf(b).map((l) => esc(LANGS[l].label)).join(' · ')}</p>
       <p class="lang-label">${esc(STR.listenLang)}</p>
       ${langButtonHtml(plang, 'detail')}
-      ${!voiceFor(plang) ? `<p class="voice-note">${esc(STR.noVoice)}</p>` : ''}
+      ${!voiceFor(plang) && !bookHasAudio(b, plang) ? `<p class="voice-note">${esc(STR.noVoice)}</p>` : ''}
       <h2 style="font-size:17px;margin:18px 0 10px">${esc(STR.chaptersTitle)}</h2>
       ${chaptersHtml}
     </div>
@@ -451,9 +607,17 @@ function renderPlayer() {
   langBox.innerHTML = langButtonHtml(player.lang, 'player');
   langBox.querySelector('[data-lang-btn]').addEventListener('click', (e) => openLangSheet({ mode: 'player' }, e.currentTarget));
 
+  // Ses seçici: o dilde telefonda bulunan sesler (tercih localStorage'da saklanır).
+  const voiceBox = $('#sheet-voice');
+  const curVoice = voiceFor(player.lang);
+  voiceBox.innerHTML = `<button type="button" class="lang-btn voice-btn" data-voice-btn aria-haspopup="dialog">🔊 <span class="voice-name">${esc(curVoice ? shortVoiceName(curVoice) : 'Ses')}</span><span class="chev" aria-hidden="true">▾</span></button>`;
+  voiceBox.querySelector('[data-voice-btn]').addEventListener('click', (e) => openVoiceSheet(e.currentTarget));
+
   const note = $('#sheet-voice-note');
-  if (!voiceFor(player.lang)) { note.textContent = STR.noVoice; note.classList.remove('hidden'); }
+  if (!player.isAudio() && !voiceFor(player.lang)) { note.textContent = STR.noVoice; note.classList.remove('hidden'); }
   else note.classList.add('hidden');
+
+  $('#sheet-progress').setAttribute('aria-label', player.isAudio() ? 'İleri sar' : 'Bölüm başına dön');
 
   const speedBox = $('#sheet-speed');
   speedBox.innerHTML = RATES.map((r) =>
@@ -515,11 +679,16 @@ function bindChrome() {
   $('#ctl-play').addEventListener('click', () => player.toggle());
   $('#ctl-prev').addEventListener('click', () => player.prevChapter());
   $('#ctl-next').addEventListener('click', () => player.nextChapter());
-  // İlerleme çubuğu: dokununca bölüm başına dön (seek yok — dürüst gösterge).
-  $('#sheet-progress').addEventListener('click', () => player.restartChapter());
+  // İlerleme çubuğu: MP3'te dokunulan konuma atlar (gerçek seek);
+  // cihaz sesinde bölüm başına döner (seek yok — dürüst gösterge).
+  $('#sheet-progress').addEventListener('click', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    player.seekByFraction((e.clientX - r.left) / r.width);
+  });
   window.addEventListener('hashchange', () => { renderView(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeLangSheet(); closeSheet(); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeLangSheet(); closeVoiceSheet(); closeSheet(); } });
   $('#lang-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeLangSheet(); });
+  $('#voice-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeVoiceSheet(); });
 }
 
 /* ---------- Başlat ---------- */

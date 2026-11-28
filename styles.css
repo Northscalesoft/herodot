@@ -60,6 +60,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .lang-btn .flag { font-size: 18px; line-height: 1; }
 .lang-btn .chev { font-size: 11px; color: var(--muted); }
+
+/* Ses seçici butonu (oynatıcıda, dil butonunun yanında) */
+.voice-btn { max-width: 230px; }
+.voice-btn .voice-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lang-note { font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
 
 /* Dil bottom sheet (mobil) / açılır menü (masaüstü) */

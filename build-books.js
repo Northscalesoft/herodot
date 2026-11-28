@@ -9,6 +9,11 @@ const SRC = path.join(__dirname, '..', 'herodot-prototip', 'icerik');
 const OUT = path.join(__dirname, 'data', 'books.json');
 
 const files = fs.readdirSync(SRC).filter(f => f.endsWith('.json')).sort();
+const AUDIO_DIR = path.join(__dirname, 'audio');
+function audioFor(slug, lang, num) {
+  const rel = `audio/${slug}/${lang}/chapter-${num}.mp3`;
+  return fs.existsSync(path.join(AUDIO_DIR, slug, lang, `chapter-${num}.mp3`)) ? rel : null;
+}
 const books = files.map(f => {
   const d = JSON.parse(fs.readFileSync(path.join(SRC, f), 'utf8'));
   return {
@@ -18,7 +23,16 @@ const books = files.map(f => {
     cover: 'covers/' + d.slug + '.jpg',
     titles: d.titles,
     descriptions: d.descriptions,
-    chapters: d.chapters.map(c => ({ number: c.number, title: c.title, text: c.text })),
+    chapters: d.chapters.map(c => {
+      const ch = { number: c.number, title: c.title, text: c.text };
+      const audio = {};
+      for (const lang of Object.keys(c.text)) {
+        const a = audioFor(d.slug, lang, c.number);
+        if (a) audio[lang] = a;
+      }
+      if (Object.keys(audio).length) ch.audio = audio;
+      return ch;
+    }),
   };
 });
 

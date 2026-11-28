@@ -55,6 +55,7 @@
     </div>
     <p class="sheet-meta" id="sheet-meta"></p>
     <div class="sheet-lang" id="sheet-lang" role="group" aria-label="Dinleme dili"></div>
+    <div class="sheet-lang" id="sheet-voice" role="group" aria-label="Ses seçimi"></div>
     <p class="sheet-voice-note hidden" id="sheet-voice-note"></p>
     <div class="sheet-controls">
       <button class="ctl" id="ctl-prev" type="button" aria-label="Önceki bölüm">⏮</button>
@@ -75,6 +76,15 @@
     <div class="lang-sheet-handle" aria-hidden="true"></div>
     <h3 id="lang-sheet-title">Dinleme dili</h3>
     <div id="lang-sheet-rows"></div>
+  </div>
+</div>
+
+<!-- Ses seçici: cihaz sesleri (aynı bottom sheet / menü deseni) -->
+<div id="voice-overlay" class="lang-overlay hidden" role="presentation">
+  <div class="lang-sheet" role="dialog" aria-modal="true" aria-label="Ses seç" id="voice-sheet">
+    <div class="lang-sheet-handle" aria-hidden="true"></div>
+    <h3 id="voice-sheet-title">Ses</h3>
+    <div id="voice-sheet-rows"></div>
   </div>
 </div>
 
