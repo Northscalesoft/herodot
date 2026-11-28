@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Herodot — Her dilde hikâye</title>
+<meta name="description" content="Herodot — Her dilde hikâye. Kısa sesli kitaplar.">
+<meta name="theme-color" content="#121212">
+<!-- iPhone: Ana Ekrana Ekle ile tam ekran uygulama -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Herodot">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/" id="brand-link">
+    <span class="brand-mark" aria-hidden="true">H</span>
+    <span class="brand-name">Herodot</span>
+  </a>
+  <span class="tagline">Her dilde hikâye.</span>
+</header>
+
+<main id="view" aria-live="polite"></main>
+
+<!-- Mini oynatıcı: bir kitap yüklüyken altta sabit durur -->
+<div id="mini-player" class="mini-player hidden" role="region" aria-label="Oynatıcı">
+  <button class="mini-info" id="mini-info" type="button">
+    <span class="mini-cover" id="mini-cover" aria-hidden="true"></span>
+    <span class="mini-text">
+      <span class="mini-title" id="mini-title"></span>
+      <span class="mini-chapter" id="mini-chapter"></span>
+    </span>
+  </button>
+  <button class="mini-play" id="mini-play" type="button" aria-label="Oynat / Duraklat">▶</button>
+</div>
+
+<!-- Tam oynatıcı: mini oynatıcıya dokununca açılır -->
+<div id="player-sheet" class="player-sheet hidden" role="dialog" aria-label="Oynatıcı">
+  <div class="sheet-head">
+    <button class="sheet-close" id="sheet-close" type="button" aria-label="Kapat">✕</button>
+    <span class="sheet-label">Şimdi dinliyorsun</span>
+    <span class="sheet-spacer"></span>
+  </div>
+  <div class="sheet-body">
+    <div class="sheet-cover" id="sheet-cover"></div>
+    <p class="sheet-meta" id="sheet-meta"></p>
+    <div class="sheet-lang" id="sheet-lang" role="group" aria-label="Dinleme dili"></div>
+    <p class="sheet-voice-note hidden" id="sheet-voice-note"></p>
+    <div class="sheet-controls">
+      <button class="ctl" id="ctl-prev" type="button" aria-label="Önceki bölüm">⏮</button>
+      <button class="ctl ctl-main" id="ctl-play" type="button" aria-label="Oynat / Duraklat">▶</button>
+      <button class="ctl" id="ctl-next" type="button" aria-label="Sonraki bölüm">⏭</button>
+    </div>
+    <div class="sheet-speed" id="sheet-speed" role="group" aria-label="Oynatma hızı"></div>
+    <div class="sheet-progress"><div class="sheet-progress-fill" id="sheet-progress-fill"></div></div>
+    <p class="sheet-chapter-title" id="sheet-chapter-title"></p>
+    <p class="sheet-text" id="sheet-text"></p>
+    <div class="sheet-chapters" id="sheet-chapters"></div>
+  </div>
+</div>
+
+<!-- Dil seçici: mobilde bottom sheet, masaüstünde açılır menü -->
+<div id="lang-overlay" class="lang-overlay hidden" role="presentation">
+  <div class="lang-sheet" role="dialog" aria-modal="true" aria-label="Dil seç" id="lang-sheet">
+    <div class="lang-sheet-handle" aria-hidden="true"></div>
+    <h3 id="lang-sheet-title">Dinleme dili</h3>
+    <div id="lang-sheet-rows"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
