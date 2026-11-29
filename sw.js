@@ -1,6 +1,6 @@
 // Herodot PWA — service worker. Uygulama kabuğu + içerik cache'lenir,
 // çevrimdışı açılır. Sürüm değişince CACHE adını büyüt.
-const CACHE = 'herodot-v4';
+const CACHE = 'herodot-v5';
 const PRECACHE = [
   './',
   './index.html',
